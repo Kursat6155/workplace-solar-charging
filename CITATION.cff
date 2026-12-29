@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "workplace-solar-charging: Follow the Sun Without a New Grid Peak"
+authors:
+  - family-names: Deniz
+    given-names: Kürşat
+version: 0.1.0
+date-released: 2026-12-29
+license: MIT
+repository-code: https://github.com/Kursat6155/workplace-solar-charging

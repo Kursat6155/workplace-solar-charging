@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can cars charge with the sun?</title>
+<meta name="description" content="Run a workplace car park with a solar roof: choose grid power every 15 minutes, then compare three charging rules over a whole year.">
+<link rel="canonical" href="https://kursat6155.github.io/workplace-solar-charging/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Can cars charge with the sun?">
+<meta property="og:description" content="Run a workplace car park with a solar roof and see how waiting for the sun affects the grid peak.">
+<meta property="og:url" content="https://kursat6155.github.io/workplace-solar-charging/">
+<meta property="og:image" content="https://kursat6155.github.io/workplace-solar-charging/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f3f5f4">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='18' width='28' height='8' rx='2' fill='%2314213a'/><circle cx='16' cy='11' r='5' fill='%23D55E00'/><rect x='14' y='15' width='4' height='3' fill='%230072B2'/></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.mjs"></script>
+</head>
+<body class="view-game">
+<main>
+  <header>
+    <h1>Can cars charge with the sun?</h1>
+    <p class="lead">Everyone waits for the sun. Then a cloud comes. Run a workplace car park without a new grid peak.</p>
+  </header>
+
+  <div class="view-switch" role="group" aria-label="Choose view">
+    <button id="view-game" type="button" class="view-button" aria-pressed="true">You run the car park</button>
+    <button id="view-year" type="button" class="view-button" aria-pressed="false">A whole year</button>
+  </div>
+
+  <div id="data-error" class="error" role="alert" hidden>
+    <span id="data-error-text">Could not load the data files. Press Retry.</span>
+    <button id="data-retry" type="button">Retry</button>
+  </div>
+
+  <section id="game-view" aria-label="You run the car park">
+    <p id="live-status" class="live-status" role="status" aria-live="polite"></p>
+
+    <section class="overview" aria-label="Live car park readings">
+      <div class="stats">
+        <div class="stat"><span class="stat-label">Time</span><strong id="stat-time">05:00</strong></div>
+        <div class="stat"><span class="stat-label">Cars plugged in</span><strong id="stat-cars">0</strong></div>
+        <div class="stat"><span class="stat-label">Energy still missing</span><strong><span id="stat-missing">0.0</span> <small>kWh</small></strong></div>
+        <div class="stat"><span class="stat-label">Highest grid power so far</span><strong><span id="stat-peak">0.0</span> <small>kW</small></strong></div>
+      </div>
+    </section>
+
+    <section class="panel game-panel" aria-labelledby="game-controls-heading">
+      <h2 id="game-controls-heading" class="sr-only">Car park controls</h2>
+      <div class="control-row wrap">
+        <fieldset class="switch day-switch" id="day-fieldset">
+          <legend>Day</legend>
+          <label><input type="radio" name="day" value="sunny"><span>Sunny</span></label>
+          <label><input type="radio" name="day" value="mixed" checked><span>Mixed</span></label>
+          <label><input type="radio" name="day" value="cloudy"><span>Cloudy</span></label>
+          <label><input type="radio" name="day" value="surprise"><span>Surprise</span></label>
+        </fieldset>
+      </div>
+      <div class="control-row">
+        <label for="grid-power">Grid power: <output id="grid-power-value" for="grid-power">30 kW</output></label>
+        <input type="range" id="grid-power" min="0" max="120" step="1" value="30" aria-describedby="game-hint">
+      </div>
+      <div class="control-row wrap controls-actions">
+        <div class="buttons">
+          <button id="game-start" type="button">Start</button>
+          <button id="game-pause" type="button" disabled>Pause</button>
+          <button id="game-restart" type="button">Restart</button>
+          <button id="step-slot" type="button" hidden>Next 15 minutes</button>
+        </div>
+        <div class="buttons speed-group" id="speed-group" role="group" aria-label="Simulation speed">
+          <button type="button" class="speed-btn" data-speed="1" aria-pressed="true">1x</button>
+          <button type="button" class="speed-btn" data-speed="2" aria-pressed="false">2x</button>
+          <button type="button" class="speed-btn" data-speed="4" aria-pressed="false">4x</button>
+        </div>
+      </div>
+      <p class="hint">Atlanta, 100 kWp solar roof, cars that leave by 19:00.</p>
+      <p id="game-hint" class="hint">Start early, keep it low.</p>
+    </section>
+
+    <section class="panel lot-panel" aria-labelledby="lot-heading">
+      <h2 id="lot-heading">Parking lot</h2>
+      <p class="hint">Each tile is one car: fill shows energy received, and the time is when it leaves.</p>
+      <ul id="lot" class="lot" aria-label="Cars in the parking lot"></ul>
+    </section>
+
+    <section class="panel chart-panel" aria-labelledby="game-chart-heading">
+      <h2 id="game-chart-heading">Sun and grid power</h2>
+      <div class="legend chart-legend" aria-label="Chart legend">
+        <span><i class="key-line sun"></i> Sun power</span>
+        <span><i class="key-line grid"></i> Grid power</span>
+      </div>
+      <div class="chart-wrap">
+        <svg id="game-chart" role="img" aria-labelledby="game-chart-title game-chart-desc">
+          <title id="game-chart-title">Sun and grid power over the day</title>
+          <desc id="game-chart-desc">Power in kilowatts from 5:00 to 19:00, showing only the time that has passed.</desc>
+        </svg>
+      </div>
+      <p class="hint">You do not know the weather.</p>
+    </section>
+
+    <section class="panel result-panel" aria-labelledby="game-result-heading">
+      <h2 id="game-result-heading">Your result</h2>
+      <div class="result-layout">
+        <p id="game-result" class="result" aria-live="polite">Set the grid power and press Start. Compare your peak with the three rules and the best possible with a perfect forecast.</p>
+        <div class="rule-compare" id="game-compare" aria-label="Three rules and the perfect forecast for this day">
+          <p><span class="rule-name">Charge on arrival</span> <strong id="rule-now-peak">–</strong></p>
+          <p><span class="rule-name">Wait for the sun</span> <strong id="rule-wait-peak">–</strong></p>
+          <p><span class="rule-name">Steady plus sun</span> <strong id="rule-steady-peak">–</strong></p>
+          <p class="best-line"><span class="rule-name">with a perfect forecast</span> <strong id="game-best-peak">–</strong></p>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="year-view" aria-label="A whole year" hidden>
+    <section class="panel year-controls" aria-labelledby="year-controls-heading">
+      <h2 id="year-controls-heading" class="sr-only">Year settings</h2>
+      <div class="control-row wrap">
+        <fieldset class="switch city-switch" id="city-fieldset">
+          <legend>City</legend>
+          <label><input type="radio" name="city" value="phoenix"><span>Phoenix</span></label>
+          <label><input type="radio" name="city" value="atlanta" checked><span>Atlanta</span></label>
+          <label><input type="radio" name="city" value="detroit"><span>Detroit</span></label>
+        </fieldset>
+      </div>
+      <div class="control-row">
+        <label for="year-kwp">Solar roof: <output id="year-kwp-value" for="year-kwp">100 kWp</output></label>
+        <input type="range" id="year-kwp" min="0" max="200" step="10" value="100">
+      </div>
+      <div class="control-row wrap">
+        <fieldset class="switch rule-switch" id="rule-fieldset">
+          <legend>Rule</legend>
+          <label><input type="radio" name="rule" value="now"><span>Charge on arrival</span></label>
+          <label><input type="radio" name="rule" value="wait"><span>Wait for the sun</span></label>
+          <label><input type="radio" name="rule" value="steady" checked><span>Steady plus sun</span></label>
+        </fieldset>
+      </div>
+      <div class="control-row wrap">
+        <fieldset class="switch stay-switch" id="stay-fieldset">
+          <legend>Cars stay</legend>
+          <label><input type="radio" name="stay" value="recorded"><span>As recorded</span></label>
+          <label><input type="radio" name="stay" value="until5" checked><span>Until 5 pm</span></label>
+        </fieldset>
+      </div>
+    </section>
+
+    <p id="year-status" class="live-status" role="status" aria-live="polite"></p>
+
+    <section class="overview" aria-label="Year results">
+      <div class="stats year-stats">
+        <div class="stat"><span class="stat-label">Solar share</span><strong><span id="stat-year-share">–</span> <small>%</small></strong></div>
+        <div class="stat"><span class="stat-label">Highest grid power</span><strong><span id="stat-year-peak">–</span> <small>kW</small></strong></div>
+        <div class="stat"><span class="stat-label">Grid energy</span><strong><span id="stat-year-grid">–</span> <small>kWh</small></strong></div>
+        <div class="stat"><span class="stat-label">Plugs needed at once</span><strong id="stat-year-plugs">–</strong></div>
+      </div>
+    </section>
+
+    <section class="panel chart-panel" aria-labelledby="year-day-heading">
+      <h2 id="year-day-heading">One day in the year</h2>
+      <div class="chart-top">
+        <div class="buttons day-buttons" role="group" aria-label="Choose day">
+          <button id="day-sunniest" type="button" aria-pressed="false">Sunniest day</button>
+          <button id="day-worst" type="button" aria-pressed="true">Worst day</button>
+        </div>
+        <p id="year-day-date" class="hint"></p>
+      </div>
+      <div class="legend chart-legend" aria-label="Chart legend">
+        <span><i class="key-swatch sun"></i> Sun used</span>
+        <span><i class="key-swatch grid"></i> Grid</span>
+        <span><i class="key-line available"></i> Sun available</span>
+      </div>
+      <div class="chart-wrap">
+        <svg id="year-day-chart" role="img" aria-labelledby="year-day-title year-day-desc">
+          <title id="year-day-title">Sun used, grid power and sun available on one day</title>
+          <desc id="year-day-desc">Stacked area of sun used and grid power, with the sun available as an outline.</desc>
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel chart-panel" aria-labelledby="year-rules-heading">
+      <h2 id="year-rules-heading">Solar share against highest grid power</h2>
+      <div class="legend chart-legend" aria-label="Chart legend">
+        <span><i class="key-dot now"></i> Charge on arrival</span>
+        <span><i class="key-dot wait"></i> Wait for the sun</span>
+        <span><i class="key-dot steady"></i> Steady plus sun</span>
+      </div>
+      <div class="chart-wrap">
+        <svg id="year-rules-chart" role="img" aria-labelledby="year-rules-title year-rules-desc">
+          <title id="year-rules-title">Solar share against highest grid power for the three rules</title>
+          <desc id="year-rules-desc">Three labelled points, one for each charging rule; the chosen rule has a ring and a bold label.</desc>
+        </svg>
+      </div>
+      <p class="hint">The chosen rule has a ring and a bold label.</p>
+    </section>
+
+    <p id="year-explain" class="result year-explain"></p>
+  </section>
+
+  <section id="why" class="why panel" aria-labelledby="why-title">
+    <h2 id="why-title">Why does this happen?</h2>
+    <p>Cars arrive through the morning, the sun is strongest around midday, and most cars leave by late afternoon. If every car charges as soon as it plugs in, much of that charging happens before the sun is strong: in Atlanta with a 100 kWp roof, 62 % of the charging energy comes from the sun. Leaving cars plugged in until 5 pm and waiting for the sun lifts the solar share to 89 %, but on a cloudy day most cars still need their energy late and the highest grid power rises from 47 to 101 kW.</p>
+    <p>Charging every car at a steady rate through its stay and adding spare sun on top avoids that late pile-up. The steady rule keeps 85 % of the energy from the sun and lowers the highest grid power of the year to 34 kW in Atlanta. A linear programme that knows the whole day in advance shows that 16 kW is the smallest possible peak with everyone full; no real controller can do better.</p>
+    <p>The recorded cars need 19 plugs at once; stretching stays until 5 pm needs 34. Add plugs before asking drivers to leave cars longer, ask drivers for their leaving time, and test a control rule on the cloudiest day, not on the average day. Read the <a href="https://github.com/Kursat6155/workplace-solar-charging/blob/main/docs/METHOD.md">method and equations</a> or the <a href="https://github.com/Kursat6155/workplace-solar-charging">source code and Python model</a> for the full model, validation and limits.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Real charging sessions of 2015 from 25 workplaces of one US company, joined into one car park. The three cities are examples; the real places and the time zone are not published. We read the times as UTC.</p>
+  <p>Data: Lawson, Apablaza, Asensio (2020), <a href="https://doi.org/10.7910/DVN/QF1PMO">doi:10.7910/DVN/QF1PMO</a>, CC0; weather Open-Meteo (CC BY 4.0) with ERA5.</p>
+  <p class="links">
+    <a href="https://github.com/Kursat6155/workplace-solar-charging">Source code and Python model</a>
+    <a href="https://github.com/Kursat6155/workplace-solar-charging/blob/main/docs/METHOD.md">Method (METHOD.md)</a>
+    <a href="https://eigenarium.com/en/">Related simulations: Eigenarium</a>
+    <a href="https://kursat6155.github.io/ev-garage-limit/">ev-garage-limit</a>
+    <a href="https://kursat6155.github.io/street-solar-limit/">street-solar-limit</a>
+    <a href="https://kursat6155.github.io/fast-charge-limit/">fast-charge-limit</a>
+  </p>
+</footer>
+</body>
+</html>
