@@ -6,7 +6,7 @@ Electric cars park at work while the sun shines: how much less grid power does t
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)
 
-Try it in the browser: https://kursat6155.github.io/workplace-solar-charging/
+**[▶ Run the live simulation](https://kursat6155.github.io/workplace-solar-charging/)**
 
 **Leaving cars plugged in until 5 pm and waiting for the sun lifts the solar share from 62 % to 89 %, but one cloudy day then doubles the grid peak, from 47 to 101 kW: most cars still need their energy in the late afternoon. Charging every car steadily and adding the spare sun on top keeps 85 % solar with a peak of 34 kW.**
 
